@@ -1,0 +1,462 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>Voice Chat Assistant</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: 'Segoe UI', sans-serif;
+      background: #0d1117;
+      color: #e6edf3;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 30px 16px;
+    }
+
+    h1 {
+      font-size: 26px;
+      font-weight: 600;
+      color: #58d68d;
+      margin-bottom: 4px;
+    }
+
+    .subtitle {
+      font-size: 13px;
+      color: #8b949e;
+      margin-bottom: 24px;
+      letter-spacing: 1px;
+    }
+
+    /* Support badges */
+    .badges {
+      display: flex;
+      gap: 10px;
+      flex-wrap: wrap;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+    .badge {
+      padding: 4px 12px;
+      border-radius: 20px;
+      font-size: 11px;
+      border: 1px solid;
+    }
+    .badge.ok  { border-color: #58d68d; color: #58d68d; background: rgba(88,214,141,0.08); }
+    .badge.err { border-color: #e74c3c; color: #e74c3c; background: rgba(231,76,60,0.08); }
+
+    /* Chat box */
+    #chatbox {
+      width: 100%;
+      max-width: 640px;
+      height: 360px;
+      background: #161b22;
+      border: 1px solid #30363d;
+      border-radius: 14px;
+      overflow-y: auto;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .msg {
+      display: flex;
+      gap: 10px;
+      animation: fadeIn 0.3s ease;
+    }
+    .msg.user  { flex-direction: row-reverse; }
+
+    .avatar {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 16px;
+      flex-shrink: 0;
+    }
+    .msg.bot  .avatar { background: #1a5c3a; }
+    .msg.user .avatar { background: #1a3a5c; }
+
+    .bubble {
+      max-width: 78%;
+      padding: 10px 14px;
+      border-radius: 14px;
+      font-size: 14px;
+      line-height: 1.6;
+    }
+    .msg.bot  .bubble { background: #1c2128; border: 1px solid #30363d; border-radius: 4px 14px 14px 14px; }
+    .msg.user .bubble { background: rgba(88,214,141,0.12); border: 1px solid rgba(88,214,141,0.25); border-radius: 14px 4px 14px 14px; }
+
+    /* Typing dots */
+    .typing { display: flex; gap: 5px; padding: 4px 0; }
+    .dot {
+      width: 7px; height: 7px;
+      border-radius: 50%;
+      background: #58d68d;
+      animation: bounce 1.2s ease infinite;
+    }
+    .dot:nth-child(2) { animation-delay: 0.2s; }
+    .dot:nth-child(3) { animation-delay: 0.4s; }
+
+    /* Waveform */
+    #waveform {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      height: 40px;
+      margin-bottom: 8px;
+    }
+    .bar {
+      width: 3px;
+      border-radius: 3px;
+      background: #30363d;
+      height: 6px;
+      transition: height 0.15s ease;
+    }
+    .bar.active {
+      background: #58d68d;
+      animation: wave 0.5s ease-in-out infinite alternate;
+    }
+
+    /* Status */
+    #status {
+      font-size: 12px;
+      color: #58d68d;
+      margin-bottom: 14px;
+      letter-spacing: 1px;
+      min-height: 18px;
+    }
+
+    /* Mic button */
+    #micBtn {
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      border: none;
+      font-size: 26px;
+      cursor: pointer;
+      background: linear-gradient(135deg, #1a8c6a, #58d68d);
+      color: white;
+      box-shadow: 0 0 18px rgba(88,214,141,0.3);
+      transition: all 0.2s;
+      margin-bottom: 18px;
+    }
+    #micBtn:disabled { opacity: 0.4; cursor: not-allowed; }
+    #micBtn.listening {
+      background: linear-gradient(135deg, #c0392b, #e74c3c);
+      box-shadow: 0 0 24px rgba(231,76,60,0.5);
+      animation: pulse 1s ease infinite;
+    }
+
+    /* Text input */
+    .input-row {
+      display: flex;
+      gap: 8px;
+      width: 100%;
+      max-width: 640px;
+      margin-bottom: 20px;
+    }
+    #textInput {
+      flex: 1;
+      padding: 11px 16px;
+      border-radius: 30px;
+      border: 1px solid #30363d;
+      background: #161b22;
+      color: #e6edf3;
+      font-size: 14px;
+      outline: none;
+      font-family: inherit;
+    }
+    #textInput:focus { border-color: #58d68d; }
+    #sendBtn {
+      padding: 11px 20px;
+      border-radius: 30px;
+      border: none;
+      background: #58d68d;
+      color: #0d1117;
+      font-weight: 700;
+      cursor: pointer;
+      font-size: 14px;
+      transition: opacity 0.2s;
+    }
+    #sendBtn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Quick topics */
+    .topics-label {
+      font-size: 11px;
+      color: #8b949e;
+      letter-spacing: 2px;
+      text-transform: uppercase;
+      margin-bottom: 10px;
+    }
+    .topics {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 8px;
+      justify-content: center;
+      max-width: 640px;
+    }
+    .topic-btn {
+      padding: 6px 14px;
+      border-radius: 20px;
+      border: 1px solid #30363d;
+      background: transparent;
+      color: #8b949e;
+      font-size: 12px;
+      cursor: pointer;
+      transition: all 0.2s;
+      font-family: inherit;
+    }
+    .topic-btn:hover { border-color: #58d68d; color: #58d68d; background: rgba(88,214,141,0.07); }
+    .topic-btn:disabled { opacity: 0.4; cursor: not-allowed; }
+
+    /* Transcript preview */
+    #transcript {
+      font-size: 12px;
+      color: rgba(88,214,141,0.6);
+      font-style: italic;
+      min-height: 18px;
+      margin-bottom: 8px;
+    }
+
+    @keyframes fadeIn  { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+    @keyframes bounce  { 0%,100% { transform:translateY(0); } 50% { transform:translateY(-6px); } }
+    @keyframes wave    { from { height:6px; } to { height:28px; } }
+    @keyframes pulse   { 0%,100% { transform:scale(1); } 50% { transform:scale(1.08); } }
+  </style>
+</head>
+<body>
+
+  <h1>🎙 Voice Chat Assistant</h1>
+  <p class="subtitle">TTS · STT · NEURAL SPEECH · LIBRARIES</p>
+
+  <div class="badges">
+    <span class="badge" id="sttBadge">STT: checking...</span>
+    <span class="badge" id="ttsBadge">TTS: checking...</span>
+    <span class="badge ok">🐍 Python Backend</span>
+  </div>
+
+  <div id="chatbox"></div>
+
+  <div id="waveform"></div>
+  <div id="transcript"></div>
+  <div id="status">Ready to chat</div>
+
+  <button id="micBtn" title="Click to speak">🎤</button>
+
+  <div class="input-row">
+    <input id="textInput" type="text" placeholder="Or type your question here..." />
+    <button id="sendBtn">Send →</button>
+  </div>
+
+  <p class="topics-label">Quick Topics</p>
+  <div class="topics">
+    <button class="topic-btn" data-q="What is Text-to-Speech and how does it work?">What is TTS?</button>
+    <button class="topic-btn" data-q="What is Speech-to-Text and how does it work?">What is STT?</button>
+    <button class="topic-btn" data-q="What are the best Python libraries for TTS and STT?">Best Libraries?</button>
+    <button class="topic-btn" data-q="Explain the Web Speech API and its capabilities.">Web Speech API</button>
+    <button class="topic-btn" data-q="Tell me about OpenAI Whisper for speech recognition.">Whisper AI</button>
+    <button class="topic-btn" data-q="How does neural deep learning based TTS work?">Neural TTS</button>
+  </div>
+
+  <script>
+    // ── State ──────────────────────────────────────────
+    let chatHistory = [];
+    let isListening = false;
+    let isSpeaking  = false;
+    let isLoading   = false;
+    let recognition = null;
+
+    // ── Elements ───────────────────────────────────────
+    const chatbox    = document.getElementById("chatbox");
+    const micBtn     = document.getElementById("micBtn");
+    const sendBtn    = document.getElementById("sendBtn");
+    const textInput  = document.getElementById("textInput");
+    const statusEl   = document.getElementById("status");
+    const transcriptEl = document.getElementById("transcript");
+
+    // ── Waveform ───────────────────────────────────────
+    const waveform = document.getElementById("waveform");
+    for (let i = 0; i < 30; i++) {
+      const bar = document.createElement("div");
+      bar.className = "bar";
+      bar.style.animationDuration = (0.35 + (i % 5) * 0.08) + "s";
+      bar.style.animationDelay    = (i * 0.04) + "s";
+      waveform.appendChild(bar);
+    }
+    function setWave(active) {
+      document.querySelectorAll(".bar").forEach(b => {
+        active ? b.classList.add("active") : b.classList.remove("active");
+      });
+    }
+
+    // ── Browser support badges ─────────────────────────
+    const sttOk = "SpeechRecognition" in window || "webkitSpeechRecognition" in window;
+    const ttsOk = "speechSynthesis"   in window;
+    const sttBadge = document.getElementById("sttBadge");
+    const ttsBadge = document.getElementById("ttsBadge");
+    sttBadge.textContent = (sttOk ? "✓" : "✗") + " STT (Web Speech API)";
+    sttBadge.className   = "badge " + (sttOk ? "ok" : "err");
+    ttsBadge.textContent = (ttsOk ? "✓" : "✗") + " TTS (Speech Synthesis)";
+    ttsBadge.className   = "badge " + (ttsOk ? "ok" : "err");
+
+    // ── Helpers ────────────────────────────────────────
+    function setStatus(msg) { statusEl.textContent = msg; }
+    function setLoading(val) {
+      isLoading = val;
+      sendBtn.disabled = val;
+      document.querySelectorAll(".topic-btn").forEach(b => b.disabled = val);
+    }
+
+    function addMessage(role, text) {
+      const div = document.createElement("div");
+      div.className = "msg " + role;
+      div.innerHTML = `
+        <div class="avatar">${role === "bot" ? "🤖" : "🧑"}</div>
+        <div class="bubble">${text}</div>
+      `;
+      chatbox.appendChild(div);
+      chatbox.scrollTop = chatbox.scrollHeight;
+      return div;
+    }
+
+    function showTyping() {
+      const div = document.createElement("div");
+      div.className = "msg bot";
+      div.id = "typing";
+      div.innerHTML = `<div class="avatar">🤖</div><div class="bubble"><div class="typing"><div class="dot"></div><div class="dot"></div><div class="dot"></div></div></div>`;
+      chatbox.appendChild(div);
+      chatbox.scrollTop = chatbox.scrollHeight;
+    }
+
+    function removeTyping() {
+      const t = document.getElementById("typing");
+      if (t) t.remove();
+    }
+
+    // ── TTS ────────────────────────────────────────────
+    function speak(text) {
+      if (!ttsOk) return;
+      window.speechSynthesis.cancel();
+      const clean = text.replace(/[*_#`]/g, "");
+      const utter = new SpeechSynthesisUtterance(clean);
+      utter.rate  = 0.95;
+      utter.pitch = 1.05;
+      const voices = window.speechSynthesis.getVoices();
+      const voice  = voices.find(v => v.lang.startsWith("en-US")) || voices[0];
+      if (voice) utter.voice = voice;
+      utter.onstart = () => { isSpeaking = true; setWave(true); setStatus("🔊 Speaking..."); };
+      utter.onend   = () => { isSpeaking = false; setWave(false); setStatus("Ready to chat"); };
+      utter.onerror = () => { isSpeaking = false; setWave(false); setStatus("Ready to chat"); };
+      window.speechSynthesis.speak(utter);
+    }
+
+    // ── Send to Python backend ─────────────────────────
+    async function sendMessage(userText) {
+      if (!userText.trim() || isLoading) return;
+
+      addMessage("user", userText);
+      chatHistory.push({ role: "user", content: userText });
+      textInput.value = "";
+      transcriptEl.textContent = "";
+      setLoading(true);
+      setStatus("🧠 Thinking...");
+      showTyping();
+
+      try {
+        const res = await fetch("/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ messages: chatHistory })
+        });
+        const data = await res.json();
+        removeTyping();
+
+        if (data.error) {
+          addMessage("bot", "⚠️ Error: " + data.error);
+        } else {
+          addMessage("bot", data.reply);
+          chatHistory.push({ role: "assistant", content: data.reply });
+          speak(data.reply);
+        }
+      } catch (e) {
+        removeTyping();
+        addMessage("bot", "⚠️ Could not reach the Python server. Is app.py running?");
+      }
+
+      setLoading(false);
+      if (!isSpeaking) setStatus("Ready to chat");
+    }
+
+    // ── STT ────────────────────────────────────────────
+    function startListening() {
+      if (!sttOk) { setStatus("STT not supported in this browser"); return; }
+      const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+      recognition = new SR();
+      recognition.lang            = "en-US";
+      recognition.continuous      = false;
+      recognition.interimResults  = true;
+
+      recognition.onstart = () => {
+        isListening = true;
+        micBtn.classList.add("listening");
+        micBtn.textContent = "⏹";
+        setWave(true);
+        setStatus("🎤 Listening... speak now");
+      };
+
+      let finalText = "";
+      recognition.onresult = (e) => {
+        finalText = Array.from(e.results).map(r => r[0].transcript).join("");
+        transcriptEl.textContent = '"' + finalText + '"';
+      };
+
+      recognition.onend = () => {
+        isListening = false;
+        micBtn.classList.remove("listening");
+        micBtn.textContent = "🎤";
+        setWave(false);
+        setStatus("Ready to chat");
+        if (finalText.trim()) sendMessage(finalText);
+      };
+
+      recognition.onerror = () => {
+        isListening = false;
+        micBtn.classList.remove("listening");
+        micBtn.textContent = "🎤";
+        setWave(false);
+        setStatus("Mic error – check browser permissions");
+      };
+
+      recognition.start();
+    }
+
+    // ── Events ─────────────────────────────────────────
+    micBtn.addEventListener("click", () => {
+      if (isListening) recognition?.stop();
+      else startListening();
+    });
+
+    sendBtn.addEventListener("click", () => sendMessage(textInput.value));
+
+    textInput.addEventListener("keydown", e => {
+      if (e.key === "Enter") sendMessage(textInput.value);
+    });
+
+    document.querySelectorAll(".topic-btn").forEach(btn => {
+      btn.addEventListener("click", () => sendMessage(btn.dataset.q));
+    });
+
+    // ── Welcome message ────────────────────────────────
+    addMessage("bot", "👋 Hello! I'm your Speech Technology guide running on Python + Flask. Ask me about TTS, STT, Whisper, neural speech models, or any related libraries. Use the mic or type below!");
+  </script>
+</body>
+</html>
